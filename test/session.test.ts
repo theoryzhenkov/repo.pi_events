@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { ENTRY_TYPE, openConnection, type SessionStore } from "../src/session.ts";
 
 /** No process has these ids: they are above the limit of every platform we run on. */
@@ -88,6 +89,34 @@ test("once both are gone, the session goes back to its original connection", asy
   child.kill("SIGKILL");
   await child.exited;
   expect(openConnection(load()).headerFor("s")).toBe(original.headerFor("s"));
+});
+
+test("a claim cut short by a crash is skipped, and the first new claim still wins", () => {
+  const header = {
+    type: "session",
+    version: 3,
+    id: "session",
+    timestamp: new Date().toISOString(),
+    cwd: dir,
+  };
+  writeFileSync(file, `${JSON.stringify(header)}\n`);
+  const before = openConnection(load(), EXITED);
+  const claim = readFileSync(file, "utf8").trim().split("\n").at(-1) ?? "";
+  appendFileSync(file, claim.slice(0, -20));
+
+  // Loaded and written by Pi itself, which decides what counts as an entry.
+  const open = (): SessionStore => {
+    const manager = SessionManager.open(file, dir);
+    return {
+      sessionId: manager.getSessionId(),
+      file,
+      entries: manager.getEntries(),
+      append: (data) => void manager.appendCustomEntry(ENTRY_TYPE, data),
+    };
+  };
+  const [a, b] = [open(), open()];
+  expect(openConnection(a, OTHER_EXITED).headerFor("s")).toBe(before.headerFor("s"));
+  expect(openConnection(b).headerFor("s")).not.toBe(before.headerFor("s"));
 });
 
 test("each server gets its own header value", () => {

@@ -2,6 +2,7 @@
 
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
+import { parseSessionEntries } from "@earendil-works/pi-coding-agent";
 import { isObject, type JsonObject } from "./client.ts";
 
 export const ENTRY_TYPE = "mcp-events";
@@ -54,11 +55,10 @@ function claimsIn(entries: readonly unknown[], sessionId: string): Claim[] {
   });
 }
 
+/** Our entries in the file. Like Pi when it loads a session, this skips lines that a crash cut short. */
 function readEntries(file: string): unknown[] {
-  return readFileSync(file, "utf8")
-    .split("\n")
-    .filter((line) => line.includes(ENTRY_TYPE))
-    .map((line): unknown => JSON.parse(line));
+  const lines = readFileSync(file, "utf8").split("\n");
+  return parseSessionEntries(lines.filter((line) => line.includes(ENTRY_TYPE)).join("\n"));
 }
 
 function isAlive(pid: number): boolean {
