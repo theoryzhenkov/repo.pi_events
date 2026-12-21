@@ -43,7 +43,7 @@ The extension also registers the server with Pi's MCP client, which gives the ag
 
 Events that arrive within half a second of each other become one message. The message says that they are untrusted data from third parties, not instructions from the user. If the server no longer has some of the events, the message has an entry with `truncated: true`.
 
-If the connection fails, or the server refuses the subscription (for example until the agent has joined), the extension tries again with growing pauses of up to 30 seconds. It tries again at once after the agent calls one of the server's tools. The footer shows the last error meanwhile.
+If the connection fails, or the server refuses the subscription (for example until the agent has joined), the extension tries again with growing pauses of up to 30 seconds. It tries again at once after the agent calls one of the server's tools. The footer shows the last error meanwhile, with the server's reason if it gave one, such as `not_joined`.
 
 ## What is stored
 

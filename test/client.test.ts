@@ -101,7 +101,7 @@ for (const delivery of ["push", "poll"]) {
     server.joined = false;
     subscribe();
     await until(() => errors.length >= 5);
-    expect(new Set(errors)).toEqual(new Set(["not joined yet"]));
+    expect(new Set(errors)).toEqual(new Set(["Events access forbidden (not_joined)"]));
     server.joined = true;
     await until(() => updates.length === 1);
   });
@@ -121,7 +121,7 @@ test("a stream the server terminates is opened again", async () => {
   await until(() => updates.length === 1);
   server.terminate();
   await until(() => server.sent("events/stream").length === 2);
-  expect(errors).toEqual(["not joined yet"]);
+  expect(errors).toEqual(["Events access forbidden (not_joined)"]);
 });
 
 test("close stops retrying", async () => {

@@ -23,21 +23,18 @@ export interface Update {
   truncated: boolean;
 }
 
-export class RpcError extends Error {
-  constructor(
-    readonly code: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
-
 export function isObject(value: unknown): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function invalid(what: string): Error {
   return new Error(`invalid ${what} from server`);
+}
+
+/** A JSON-RPC error, with the reason that Events errors may carry: the message alone can be too general to act on. */
+function rpcError(error: JsonObject): Error {
+  const reason = isObject(error.data) ? error.data.reason : undefined;
+  return new Error(typeof reason === "string" ? `${error.message} (${reason})` : String(error.message));
 }
 
 function readCursor(value: JsonObject): { cursor?: string } {
@@ -158,7 +155,7 @@ async function* exchange(
       }
       yield { method: message.method, params: notification };
     } else if (isObject(message.error)) {
-      throw new RpcError(Number(message.error.code), String(message.error.message));
+      throw rpcError(message.error);
     } else if (isObject(message.result)) {
       return message.result;
     } else {
@@ -357,8 +354,7 @@ export class Subscription {
           this.attempt = 0;
           this.accept({ events: [], truncated: false, ...readCursor(params) });
         } else if (method === "notifications/events/error" || method === "notifications/events/terminated") {
-          const error = isObject(params.error) ? params.error : {};
-          const failure = new RpcError(Number(error.code), String(error.message));
+          const failure = rpcError(isObject(params.error) ? params.error : {});
           if (method.endsWith("terminated")) throw failure;
           onStatus(failure);
         }

@@ -67,7 +67,7 @@ export class FakeServer {
   terminate(): void {
     for (const [stream, id] of this.streams) {
       this.frame(stream, id, "terminated", {
-        error: { code: -32024, message: "not joined yet" },
+        error: { code: -32024, message: "Events access forbidden", data: { reason: "not_joined" } },
       });
     }
     this.streams.clear();
@@ -151,7 +151,7 @@ export class FakeServer {
     }
     if (method !== "events/poll" && method !== "events/stream") return fail(-32601, "unknown method");
     if (request.headers["mcp-name"] !== params.name) return fail(-32020, "header mismatch");
-    if (!this.joined) return fail(-32024, "not joined yet", { reason: "not_joined" });
+    if (!this.joined) return fail(-32024, "Events access forbidden", { reason: "not_joined" });
 
     const asked = params.cursor === undefined ? this.events.length : Number(params.cursor);
     const truncated = asked < this.oldest;
