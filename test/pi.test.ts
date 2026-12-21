@@ -1,7 +1,7 @@
 /** The extension in real Pi processes, against the fake server and its scripted model. */
 
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FakeServer } from "./fake-server.ts";
@@ -70,10 +70,14 @@ function startPi(...args: string[]) {
   const pi = {
     child,
     output: "",
-    prompt(message: string) {
-      child.stdin.write(`${JSON.stringify({ type: "prompt", message })}\n`);
+    send(command: Record<string, string>) {
+      child.stdin.write(`${JSON.stringify(command)}\n`);
       child.stdin.flush();
     },
+    prompt(message: string) {
+      pi.send({ type: "prompt", message });
+    },
+    count: (type: string) => pi.output.split(`"type":"${type}"`).length - 1,
   };
   void (async () => {
     const decoder = new TextDecoder();
@@ -165,6 +169,63 @@ test(
   },
   TIMEOUT_MS * 3,
 );
+
+for (const kind of ["manual", "automatic"]) {
+  test(
+    `events that arrive during ${kind} compaction are delivered once, after it`,
+    async () => {
+      writeFileSync(join(dir, "settings.json"), JSON.stringify({ compaction: { keepRecentTokens: 1 } }));
+      const pi = startPi();
+      await until(() => server.sent("events/stream").length === 1, TIMEOUT_MS);
+      pi.prompt("one");
+      await until(() => pi.count("agent_settled") === 1, TIMEOUT_MS);
+
+      if (kind === "automatic") server.promptTokens = 120_000;
+      pi.prompt("two");
+      if (kind === "manual") {
+        await until(() => pi.count("agent_settled") === 2, TIMEOUT_MS);
+        server.modelDelayMs = 2_000;
+        pi.send({ type: "compact" });
+      } else {
+        await until(() => server.prompts.length === 2, TIMEOUT_MS);
+        server.modelDelayMs = 2_000;
+      }
+      await until(() => pi.count("compaction_start") === 1, TIMEOUT_MS);
+      server.promptTokens = 0;
+      server.emit({ summary: "event-early" });
+      // Longer than the batching window, so delivery is attempted during the compaction.
+      await Bun.sleep(800);
+      server.emit({ summary: "event-late" });
+      await Bun.sleep(800);
+      expect(pi.count("compaction_end")).toBe(0);
+      expect(pi.output).not.toContain("event-early");
+
+      const promptsBefore = server.prompts.length;
+      await until(() => pi.count("compaction_end") === 1, TIMEOUT_MS);
+      server.modelDelayMs = 0;
+      const saved = () => readFileSync(sessionFile(), "utf8");
+      const delivered = () =>
+        saved()
+          .split("\n")
+          .filter((line) => line.includes('"type":"custom_message"'))
+          .join("\n");
+      await until(
+        () => delivered().includes("event-early") && delivered().includes("event-late"),
+        TIMEOUT_MS,
+      );
+      await until(() => server.prompts.length > promptsBefore, TIMEOUT_MS);
+      // Time for a second delivery, if there were one.
+      await Bun.sleep(1_200);
+      const compaction = saved().indexOf('"type":"compaction"');
+      expect(compaction).toBeGreaterThan(0);
+      for (const summary of ["event-early", "event-late"]) {
+        expect(delivered().split(summary)).toHaveLength(2);
+        expect(saved().indexOf(summary)).toBeGreaterThan(compaction);
+      }
+    },
+    TIMEOUT_MS * 2,
+  );
+}
 
 test(
   "a server that mcp.json defines too is reported when the session starts",

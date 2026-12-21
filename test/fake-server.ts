@@ -24,6 +24,8 @@ export class FakeServer {
   /** Cursors below this were pruned. */
   oldest = 0;
   modelDelayMs = 0;
+  /** Context size the scripted model reports. */
+  promptTokens = 0;
   /** Keep streams open but send nothing on them. */
   muted = false;
   /** Position n is the state after n events. */
@@ -211,6 +213,14 @@ export class FakeServer {
       );
     chunk({ delta: { role: "assistant", ...delta }, finish_reason: null });
     chunk({ delta: {}, finish_reason: wantsJoin ? "tool_calls" : "stop" });
+    const usage = {
+      prompt_tokens: this.promptTokens,
+      completion_tokens: 1,
+      total_tokens: this.promptTokens + 1,
+    };
+    response.write(
+      `data: ${JSON.stringify({ id: "x", object: "chat.completion.chunk", choices: [], usage })}\n\n`,
+    );
     response.end("data: [DONE]\n\n");
   }
 }
