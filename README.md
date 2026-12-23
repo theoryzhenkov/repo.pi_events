@@ -9,7 +9,7 @@ It works with any server that speaks MCP 2026-07-28 with the Events extension (`
 Needs Pi 1.10.0 or later. There is no build step.
 
 ```sh
-pi install /path/to/repo.pi_events
+pi install git:github.com/theoryzhenkov/repo.pi_events@v0.1.0
 ```
 
 ## Configure
@@ -63,3 +63,7 @@ bun run typecheck && bun run lint && bun run test
 ```
 
 `test/pi.test.ts` runs real Pi processes against a fake server and a scripted model, in a temporary agent directory.
+
+## License
+
+[MIT](LICENSE)
