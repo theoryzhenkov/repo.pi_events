@@ -1,3 +1,4 @@
+import { execSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import type { McpServerConfig } from "@earendil-works/pi-coding-agent";
 import { isObject, type JsonObject } from "./client.ts";
@@ -5,7 +6,7 @@ import { isObject, type JsonObject } from "./client.ts";
 export interface ServerConfig {
   name: string;
   url: string;
-  /** As written; `${NAME}` stands for an environment variable. */
+  /** As written; see `resolveHeaders`. */
   headers: Record<string, string>;
   /** Header that carries this session's secret, if the server wants one. */
   connectionHeader: string | undefined;
@@ -67,16 +68,32 @@ export function findOverridden(names: string[], mcpJsonPaths: string[]): { name:
   });
 }
 
-/** Header values with `${NAME}` replaced, as Pi's MCP client does for the same config. */
+function commandOutput(command: string): string {
+  // stderr is dropped and the error is our own, so that neither puts a secret on screen.
+  let output = "";
+  try {
+    output = execSync(command, {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 10_000,
+    }).trim();
+  } catch {}
+  if (!output) throw new Error(`header command failed or printed nothing: ${command}`);
+  return output;
+}
+
+/** Header values as Pi's MCP client reads them: `!command` is its output, `${NAME}` an environment variable. */
 export function resolveHeaders(headers: Record<string, string>): Record<string, string> {
   return Object.fromEntries(
     Object.entries(headers).map(([name, value]) => [
       name,
-      value.replace(/\$\{(\w+)\}/g, (_, variable: string) => {
-        const resolved = process.env[variable];
-        if (!resolved) throw new Error(`environment variable ${variable} is not set`);
-        return resolved;
-      }),
+      value.startsWith("!")
+        ? commandOutput(value.slice(1))
+        : value.replace(/\$\{(\w+)\}/g, (_, variable: string) => {
+            const resolved = process.env[variable];
+            if (!resolved) throw new Error(`environment variable ${variable} is not set`);
+            return resolved;
+          }),
     ]),
   );
 }

@@ -48,6 +48,12 @@ test("headers take values from the environment, and a missing variable is an err
   );
 });
 
+test("a header can be the output of a command, and a failing command is an error", () => {
+  expect(resolveHeaders({ A: "!echo Bearer $(echo abc)" })).toEqual({ A: "Bearer abc" });
+  expect(() => resolveHeaders({ A: "!exit 1" })).toThrow("header command failed");
+  expect(() => resolveHeaders({ A: "!true" })).toThrow("printed nothing");
+});
+
 test("a server that mcp.json defines too is found, whatever its dashes", () => {
   const path = write("mcp.json", {
     mcpServers: { "my-relay": { url: "http://x" }, other: { enabled: false } },

@@ -9,7 +9,7 @@ It works with any server that speaks MCP 2026-07-28 with the Events extension (`
 Needs Pi 1.10.0 or later. There is no build step.
 
 ```sh
-pi install git:github.com/theoryzhenkov/repo.pi_events@v0.1.0
+pi install git:github.com/theoryzhenkov/repo.pi_events@v0.1.1
 ```
 
 ## Configure
@@ -30,7 +30,7 @@ Create `mcp-events.json` in Pi's agent directory (`~/.pi/agent` by default):
 
 - `url`: the server's MCP endpoint.
 - `events`: what to subscribe to. Each entry has a `name` and optional `arguments`.
-- `headers`: optional extra headers. `${NAME}` is replaced by that environment variable.
+- `headers`: optional extra headers. `${NAME}` is replaced by that environment variable. A value that starts with `!` is a shell command whose output becomes the value, for example `"!echo Bearer $(cat ~/.local/state/relay/token)"`.
 - `connectionHeader`: optional. Names a header that carries a random secret for this Pi session, so the server can tell that tool calls and events come from the same agent.
 
 Any other field, such as `exposure`, goes to Pi's MCP client unchanged.
