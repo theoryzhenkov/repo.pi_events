@@ -1,6 +1,6 @@
 {
   "name": "pi-mcp-events",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "MCP Events client extension for Pi",
   "license": "MIT",

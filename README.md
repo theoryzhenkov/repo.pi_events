@@ -9,7 +9,7 @@ It works with any server that speaks MCP 2026-07-28 with the Events extension (`
 Needs Pi 1.10.0 or later. There is no build step.
 
 ```sh
-pi install git:github.com/theoryzhenkov/repo.pi_events@v0.1.1
+pi install git:github.com/theoryzhenkov/repo.pi_events@v0.1.2
 ```
 
 ## Configure
