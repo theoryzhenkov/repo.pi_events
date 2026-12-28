@@ -10,6 +10,8 @@ export interface ServerConfig {
   headers: Record<string, string>;
   /** Header that carries this session's secret, if the server wants one. */
   connectionHeader: string | undefined;
+  /** Server refusal reasons to retry silently without showing a footer status. */
+  quietReasons: string[];
   events: { name: string; arguments?: JsonObject }[];
   /** Everything else, handed to Pi's MCP client. */
   mcp: Omit<Extract<McpServerConfig, { url: string }>, "headers">;
@@ -22,11 +24,14 @@ function isStringRecord(value: unknown): value is Record<string, string> {
 function readServer(name: string, value: unknown): ServerConfig {
   const fail = (problem: string) => new Error(`server "${name}": ${problem}`);
   if (!isObject(value)) throw fail("must be an object");
-  const { events, connectionHeader, headers = {}, ...mcp } = value;
+  const { events, connectionHeader, quietReasons = [], headers = {}, ...mcp } = value;
   if (typeof mcp.url !== "string") throw fail("url must be a string");
   if (!isStringRecord(headers)) throw fail("headers must map names to strings");
   if (connectionHeader !== undefined && typeof connectionHeader !== "string") {
     throw fail("connectionHeader must be a string");
+  }
+  if (!Array.isArray(quietReasons) || !quietReasons.every((item) => typeof item === "string")) {
+    throw fail("quietReasons must be a list of strings");
   }
   if (!Array.isArray(events) || events.length === 0) throw fail("events must be a non-empty list");
   return {
@@ -34,6 +39,7 @@ function readServer(name: string, value: unknown): ServerConfig {
     url: mcp.url,
     headers,
     connectionHeader,
+    quietReasons,
     events: events.map((event: unknown) => {
       if (!isObject(event) || typeof event.name !== "string") throw fail("each event needs a name");
       if (event.arguments === undefined) return { name: event.name };

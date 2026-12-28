@@ -22,6 +22,7 @@ Create `mcp-events.json` in Pi's agent directory (`~/.pi/agent` by default):
     "relay": {
       "url": "http://127.0.0.1:7421/mcp",
       "connectionHeader": "Relay-Connection",
+      "quietReasons": ["not_joined"],
       "events": [{ "name": "relay.delivery" }]
     }
   }
@@ -32,6 +33,7 @@ Create `mcp-events.json` in Pi's agent directory (`~/.pi/agent` by default):
 - `events`: what to subscribe to. Each entry has a `name` and optional `arguments`.
 - `headers`: optional extra headers. `${NAME}` is replaced by that environment variable. A value that starts with `!` is a shell command whose output becomes the value, for example `"!echo Bearer $(cat ~/.local/state/relay/token)"`.
 - `connectionHeader`: optional. Names a header that carries a random secret for this Pi session, so the server can tell that tool calls and events come from the same agent.
+- `quietReasons`: optional list of Events error `data.reason` strings (such as `"not_joined"`) to retry quietly without showing a footer status.
 
 Any other field, such as `exposure`, goes to Pi's MCP client unchanged.
 
@@ -43,7 +45,7 @@ The extension also registers the server with Pi's MCP client, which gives the ag
 
 Events that arrive within half a second of each other become one message. The message says that they are untrusted data from third parties, not instructions from the user. If the server no longer has some of the events, the message has an entry with `truncated: true`.
 
-If the connection fails, or the server refuses the subscription (for example until the agent has joined), the extension tries again with growing pauses of up to 30 seconds. It tries again at once after the agent calls one of the server's tools. The footer shows the last error meanwhile, with the server's reason if it gave one, such as `not_joined`.
+If the connection fails, or the server refuses the subscription (for example until the agent has joined), the extension tries again with growing pauses of up to 30 seconds. It tries again at once after the agent calls one of the server's tools. The footer shows the last error meanwhile, with the server's reason if it gave one, unless that reason is listed in `quietReasons`.
 
 ## What is stored
 

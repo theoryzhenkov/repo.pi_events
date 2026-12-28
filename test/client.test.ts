@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { Subscription, type SubscriptionOptions, type Update } from "../src/client.ts";
+import { EventsRpcError, Subscription, type SubscriptionOptions, type Update } from "../src/client.ts";
 import { FakeServer } from "./fake-server.ts";
 import { until } from "./until.ts";
 
@@ -7,11 +7,13 @@ let server: FakeServer;
 let subscription: Subscription | undefined;
 let updates: Update[];
 let errors: string[];
+let errorObjects: Error[];
 
 beforeEach(async () => {
   server = await new FakeServer().start();
   updates = [];
   errors = [];
+  errorObjects = [];
 });
 
 afterEach(async () => {
@@ -24,7 +26,11 @@ function subscribe(options: Partial<SubscriptionOptions> = {}): void {
     endpoint: { url: `${server.origin}/mcp`, headers: { "Relay-Connection": "secret" } },
     name: "demo.event",
     onUpdate: (update) => updates.push(update),
-    onStatus: (error) => error && errors.push(error.message),
+    onStatus: (error) => {
+      if (!error) return;
+      errors.push(error.message);
+      errorObjects.push(error);
+    },
     backoff: { initialMs: 10, maxMs: 40 },
     ...options,
   });
@@ -102,6 +108,9 @@ for (const delivery of ["push", "poll"]) {
     subscribe();
     await until(() => errors.length >= 5);
     expect(new Set(errors)).toEqual(new Set(["Events access forbidden (not_joined)"]));
+    expect(
+      errorObjects.every((error) => error instanceof EventsRpcError && error.reason === "not_joined"),
+    ).toBe(true);
     server.joined = true;
     await until(() => updates.length === 1);
   });

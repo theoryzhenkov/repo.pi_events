@@ -10,7 +10,7 @@ import {
   type ExtensionContext,
   getAgentDir,
 } from "@earendil-works/pi-coding-agent";
-import { Subscription } from "./client.ts";
+import { EventsRpcError, Subscription } from "./client.ts";
 import { findOverridden, loadConfig, resolveHeaders } from "./config.ts";
 import { type Batch, Inbox } from "./inbox.ts";
 import { ENTRY_TYPE, openConnection, type Progress } from "./session.ts";
@@ -115,8 +115,16 @@ export default function mcpEvents(pi: ExtensionAPI): void {
               saveQuietProgress();
             }
           },
-          onStatus: (error) =>
-            ctx.ui.setStatus(status, error && `${server.name} ${event.name}: ${error.message}, retrying`),
+          onStatus: (error) => {
+            const quiet =
+              error instanceof EventsRpcError &&
+              error.reason !== undefined &&
+              server.quietReasons.includes(error.reason);
+            ctx.ui.setStatus(
+              status,
+              error && !quiet ? `${server.name} ${event.name}: ${error.message}, retrying` : undefined,
+            );
+          },
         });
         subscriptions.push({ server: server.name, subscription });
       }

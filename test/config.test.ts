@@ -29,10 +29,33 @@ test("fields we do not use are passed to Pi's MCP client", () => {
       url: "http://x/mcp",
       headers: {},
       connectionHeader: undefined,
+      quietReasons: [],
       events,
       mcp: { url: "http://x/mcp", exposure: "direct", protocol: "2026-07-28" },
     },
   ]);
+});
+
+test("quietReasons is validated and not forwarded to Pi's MCP client", () => {
+  const events = [{ name: "e" }];
+  const path = write("q.json", {
+    servers: { s: { url: "http://x/mcp", quietReasons: ["not_joined"], events } },
+  });
+  expect(loadConfig(path)).toEqual([
+    {
+      name: "s",
+      url: "http://x/mcp",
+      headers: {},
+      connectionHeader: undefined,
+      quietReasons: ["not_joined"],
+      events,
+      mcp: { url: "http://x/mcp", protocol: "2026-07-28" },
+    },
+  ]);
+  const bad = write("bad.json", {
+    servers: { s: { url: "http://x/mcp", quietReasons: [1], events } },
+  });
+  expect(() => loadConfig(bad)).toThrow('server "s": quietReasons must be a list of strings');
 });
 
 test("a server without events is rejected by name", () => {

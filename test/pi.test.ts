@@ -228,6 +228,42 @@ for (const kind of ["manual", "automatic"]) {
 }
 
 test(
+  "quietReasons suppresses the footer status for expected refusal reasons while still retrying",
+  async () => {
+    server.joined = false;
+    // Without quietReasons, the refusal reason is shown in the footer.
+    const noisy = startPi();
+    await until(() => noisy.output.includes("not_joined"), TIMEOUT_MS);
+    noisy.child.kill("SIGKILL");
+    await noisy.child.exited;
+
+    const demo = {
+      url: `${server.origin}/mcp`,
+      connectionHeader: "Relay-Connection",
+      exposure: "direct",
+      quietReasons: ["not_joined"],
+      events: [{ name: "demo.event" }],
+    };
+    writeFileSync(join(dir, "mcp-events.json"), JSON.stringify({ servers: { demo } }));
+    const before = server.sent("events/stream").length;
+    const pi = startPi();
+    await until(() => server.sent("events/stream").length >= before + 2, TIMEOUT_MS);
+    expect(pi.output).not.toContain("not_joined");
+    const beforeJoin = server.sent("events/stream").length;
+    pi.prompt("join now");
+    await until(() => server.prompts.length === 2, TIMEOUT_MS);
+    await until(
+      () => headersOf("tools/call").length === 1 && server.sent("events/stream").length > beforeJoin,
+      TIMEOUT_MS,
+    );
+    server.emit({ summary: "after quiet wait" });
+    await until(() => server.prompts.length === 3, TIMEOUT_MS);
+    expect(lastPrompt()).toContain("after quiet wait");
+  },
+  TIMEOUT_MS * 2,
+);
+
+test(
   "a server that mcp.json defines too is reported when the session starts",
   async () => {
     const demo = { url: `${server.origin}/mcp` };

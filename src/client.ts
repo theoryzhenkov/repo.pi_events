@@ -31,10 +31,22 @@ function invalid(what: string): Error {
   return new Error(`invalid ${what} from server`);
 }
 
+/** A JSON-RPC error from the server, carrying the Events `data.reason` when present. */
+export class EventsRpcError extends Error {
+  readonly reason: string | undefined;
+
+  constructor(message: string, reason?: string) {
+    super(reason ? `${message} (${reason})` : message);
+    this.name = "EventsRpcError";
+    this.reason = reason;
+  }
+}
+
 /** A JSON-RPC error, with the reason that Events errors may carry: the message alone can be too general to act on. */
 function rpcError(error: JsonObject): Error {
-  const reason = isObject(error.data) ? error.data.reason : undefined;
-  return new Error(typeof reason === "string" ? `${error.message} (${reason})` : String(error.message));
+  const reason =
+    isObject(error.data) && typeof error.data.reason === "string" ? error.data.reason : undefined;
+  return new EventsRpcError(String(error.message), reason);
 }
 
 function readCursor(value: JsonObject): { cursor?: string } {
